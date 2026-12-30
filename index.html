@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#11111b">
+<title>FlipTalk — Backwards Speech Challenge</title>
+
+<style>
+:root {
+  color-scheme: dark;
+  --bg:#101018;
+  --panel:#1d1d2b;
+  --panel2:#28283d;
+  --text:#f5f2ff;
+  --muted:#aaa8bd;
+  --purple:#a78bfa;
+  --mint:#8ee6c1;
+  --red:#ff8295;
+  --line:rgba(255,255,255,.1);
+}
+* {box-sizing:border-box}
+body {
+  margin:0;
+  min-height:100svh;
+  padding:25px 16px;
+  display:grid;
+  place-items:center;
+  background:
+    radial-gradient(ellipse at 15% 0%,rgba(124,92,231,.2),transparent 42%),
+    radial-gradient(ellipse at 100% 100%,rgba(74,190,157,.1),transparent 38%),
+    var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+button,input {font:inherit}
+.app {width:min(100%,650px)}
+.topline {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:25px;
+}
+.brand {
+  font-size:13px;
+  font-weight:800;
+  letter-spacing:.13em;
+  color:#ded8ff;
+}
+.logo {
+  display:inline-grid;
+  place-items:center;
+  width:32px;height:32px;
+  margin-right:8px;
+  border-radius:11px;
+  background:linear-gradient(145deg,#b8a2ff,#7658df);
+  color:#171321;
+}
+.tag {
+  color:var(--muted);
+  border:1px solid var(--line);
+  border-radius:30px;
+  padding:7px 10px;
+  font-size:10px;
+}
+h1 {
+  font-size:clamp(38px,9vw,58px);
+  line-height:1;
+  letter-spacing:-.055em;
+  margin:0;
+}
+h1 span {color:var(--purple)}
+.subtitle {
+  color:var(--muted);
+  line-height:1.6;
+  margin:12px 0 24px;
+}
+.panel {
+  background:rgba(29,29,43,.92);
+  border:1px solid var(--line);
+  border-radius:24px;
+  padding:clamp(17px,4vw,26px);
+  box-shadow:0 22px 70px #0005;
+}
+.progress {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+  margin-bottom:24px;
+}
+.progress-item {
+  text-align:center;
+  color:var(--muted);
+  font-size:11px;
+}
+.progress-line {
+  height:5px;
+  background:#38374c;
+  border-radius:8px;
+  margin-bottom:8px;
+}
+.progress-item.active .progress-line,
+.progress-item.done .progress-line {
+  background:var(--purple);
+}
+.progress-item.active {color:var(--text);font-weight:700}
+.status {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  color:var(--muted);
+  font-size:13px;
+  margin-bottom:20px;
+}
+.dot {
+  width:8px;height:8px;
+  background:#77758b;
+  border-radius:50%;
+}
+.dot.live {
+  background:var(--red);
+  box-shadow:0 0 0 6px #ff829522;
+  animation:pulse 1.2s infinite;
+}
+.dot.good {background:var(--mint)}
+@keyframes pulse {50%{box-shadow:0 0 0 10px transparent}}
+.stage-title {
+  font-size:22px;
+  font-weight:800;
+  margin-bottom:8px;
+}
+.description {
+  color:var(--muted);
+  font-size:14px;
+  line-height:1.6;
+  margin:0 0 20px;
+}
+.record-area {
+  display:grid;
+  justify-items:center;
+  padding:12px 0 22px;
+}
+.record-button {
+  width:108px;height:108px;
+  border:0;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  color:#171321;
+  background:linear-gradient(145deg,#c4b2ff,#8d70f4);
+  box-shadow:0 10px 35px #8d70f444;
+  cursor:pointer;
+  transition:.15s;
+}
+.record-button:active {transform:scale(.96)}
+.record-button.recording {
+  background:linear-gradient(145deg,#ffb0b8,#ff7188);
+}
+.record-button:disabled {opacity:.45;cursor:not-allowed}
+.record-button svg {width:36px;height:36px}
+.record-label {margin-top:13px;font-weight:700}
+.timer {margin-top:5px;color:var(--muted);font-size:13px}
+.actions {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:10px;
+}
+.btn {
+  min-height:45px;
+  padding:0 16px;
+  border:1px solid var(--line);
+  border-radius:13px;
+  color:var(--text);
+  background:var(--panel2);
+  font-weight:700;
+  cursor:pointer;
+}
+.btn.primary {background:#7c5ce7;border-color:transparent}
+.btn.mint {background:var(--mint);color:#10251e;border-color:transparent}
+.btn:disabled {opacity:.35;cursor:not-allowed}
+.btn:hover:not(:disabled) {filter:brightness(1.15)}
+.message {
+  text-align:center;
+  color:var(--muted);
+  font-size:12px;
+  line-height:1.5;
+  min-height:20px;
+  margin-top:15px;
+}
+.message.error {color:var(--red)}
+.divider {height:1px;background:var(--line);margin:23px 0}
+.audio-card {
+  background:#ffffff06;
+  border:1px solid var(--line);
+  border-radius:15px;
+  padding:14px;
+  margin-top:12px;
+}
+.audio-heading {
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  font-size:13px;
+  font-weight:700;
+  margin-bottom:10px;
+}
+.audio-heading small {color:var(--muted);font-weight:400}
+audio {width:100%;height:40px}
+.hidden {display:none!important}
+.import-area {text-align:center;margin-top:18px}
+.note {
+  color:var(--muted);
+  font-size:11px;
+  line-height:1.5;
+  text-align:center;
+  margin-top:15px;
+}
+.footer {
+  text-align:center;
+  color:#77758a;
+  font-size:11px;
+  line-height:1.6;
+  margin:18px 5px;
+}
+button:focus-visible {
+  outline:3px solid #c4b2ff;
+  outline-offset:3px;
+}
+@media(max-width:420px) {
+  .tag {font-size:9px}
+  .panel {border-radius:19px}
+  .record-button {width:100px;height:100px}
+}
+</style>
+</head>
+
+<body>
+<main class="app">
+
+  <div class="topline">
+    <div class="brand"><span class="logo">↶</span> FLIPTALK</div>
+    <div class="tag">BACKWARDS SPEECH CHALLENGE</div>
+  </div>
+
+  <header>
+    <h1>Say it.<br><span>Flip it.</span></h1>
+    <p class="subtitle">
+      Can you speak backwards? Record a phrase, listen to it reversed,
+      then try to recreate the sound!
+    </p>
+  </header>
+
+  <section class="panel">
+
+    <div class="progress">
+      <div class="progress-item active" id="progress1">
+        <div class="progress-line"></div>
+        1. RECORD
+      </div>
+      <div class="progress-item" id="progress2">
+        <div class="progress-line"></div>
+        2. LISTEN
+      </div>
+      <div class="progress-item" id="progress3">
+        <div class="progress-line"></div>
+        3. TRY IT
+      </div>
+    </div>
+
+    <div class="status">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">Ready to start</span>
+    </div>
+
+    <section id="step1">
+      <div class="stage-title">Record your phrase</div>
+      <p class="description">
+        Say anything you want. Keep it short for your first challenge.
+        Your recording will be played backwards automatically.
+      </p>
+
+      <div class="record-area">
+        <button class="record-button" id="recordOriginal" aria-label="Record original">
+          <svg viewBox="0 0 24 24" fill="none">
+            <rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor"/>
+            <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6"
+              stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <div class="record-label" id="originalLabel">Tap to record</div>
+        <div class="timer" id="originalTimer">00:00</div>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="stopOriginal" disabled>■ Stop</button>
+        <button class="btn primary" id="toListen" disabled>Continue →</button>
+      </div>
+
+      <div class="audio-card hidden" id="originalCard">
+        <div class="audio-heading">
+          <span>Your original phrase</span>
+          <small>Normal audio</small>
+        </div>
+        <audio id="originalPlayer" controls></audio>
+      </div>
+
+      <div class="import-area">
+        <button class="btn" id="importBtn">＋ Import audio</button>
+        <input type="file" id="fileInput" accept="audio/*" class="hidden">
+      </div>
+    </section>
+
+    <section id="step2" class="hidden">
+      <div class="stage-title">Listen carefully</div>
+      <p class="description">
+        This is your phrase played backwards. Listen to it a few times
+        and try to memorise the sounds.
+      </p>
+
+      <div class="audio-card">
+        <div class="audio-heading">
+          <span>Original phrase</span>
+          <small>For reference</small>
+        </div>
+        <audio id="listenOriginal" controls></audio>
+      </div>
+
+      <div class="audio-card">
+        <div class="audio-heading">
+          <span>Backwards phrase</span>
+          <small>Listen to this one!</small>
+        </div>
+        <audio id="listenReversed" controls></audio>
+      </div>
+
+      <div class="actions" style="margin-top:20px">
+        <button class="btn" id="backToRecord">← Back</button>
+        <button class="btn primary" id="toAttempt">I've got it →</button>
+      </div>
+    </section>
+
+    <section id="step3" class="hidden">
+      <div class="stage-title">Your turn!</div>
+      <p class="description">
+        Try to imitate the backwards audio you just heard.
+        Don't say the original phrase normally — imitate the reversed sound.
+      </p>
+
+      <div class="audio-card">
+        <div class="audio-heading">
+          <span>Listen again</span>
+          <small>Challenge audio</small>
+        </div>
+        <audio id="attemptReference" controls></audio>
+      </div>
+
+      <div class="record-area">
+        <button class="record-button" id="recordAttempt" aria-label="Record attempt">
+          <svg viewBox="0 0 24 24" fill="none">
+            <rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor"/>
+            <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6"
+              stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <div class="record-label" id="attemptLabel">Record your attempt</div>
+        <div class="timer" id="attemptTimer">00:00</div>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="stopAttempt" disabled>■ Stop</button>
+      </div>
+
+      <div class="audio-card hidden" id="attemptCard">
+        <div class="audio-heading">
+          <span>Your recording</span>
+          <small>Your imitation</small>
+        </div>
+        <audio id="attemptPlayer" controls></audio>
+      </div>
+
+      <div class="audio-card hidden" id="attemptReversedCard">
+        <div class="audio-heading">
+          <span>Your attempt flipped back</span>
+          <small>Comparison audio</small>
+        </div>
+        <audio id="attemptReversedPlayer" controls></audio>
+      </div>
+
+      <div class="actions" style="margin-top:18px">
+        <button class="btn" id="backToListen">← Listen again</button>
+        <button class="btn mint hidden" id="reverseAttempt">↶ Reverse my attempt</button>
+      </div>
+
+      <div class="actions" style="margin-top:10px">
+        <button class="btn primary" id="newChallenge">＋ New challenge</button>
+      </div>
+    </section>
+
+    <div class="message" id="message" role="status">
+      Your recordings stay on your device.
+    </div>
+
+  </section>
+
+  <p class="footer">
+    Microphone recording requires permission and a secure HTTPS page.
+    Audio is processed locally in your browser and is not uploaded.
+  </p>
+
+</main>
+
+<script>
+(() => {
+'use strict';
+
+const $ = id => document.getElementById(id);
+
+let recorder = null;
+let stream = null;
+let chunks = [];
+let timerInterval = null;
+let startedAt = 0;
+let recording = false;
+let recordingMode = '';
+
+let originalBlob = null;
+let originalUrl = null;
+let reversedBlob = null;
+let reversedUrl = null;
+let attemptBlob = null;
+let attemptUrl = null;
+let attemptReversedUrl = null;
+
+function status(text, kind = '') {
+  $('statusText').textContent = text;
+  $('statusDot').className = 'dot ' + kind;
+}
+
+function message(text, error = false) {
+  $('message').textContent = text;
+  $('message').classList.toggle('error', error);
+}
+
+function formatTime(seconds) {
+  seconds = Math.floor(seconds);
+  return String(Math.floor(seconds / 60)).padStart(2,'0') +
+    ':' + String(seconds % 60).padStart(2,'0');
+}
+
+function updateTimer() {
+  const elapsed = (Date.now() - startedAt) / 1000;
+  $(recordingMode + 'Timer').textContent = formatTime(elapsed);
+}
+
+function stopTracks() {
+  if (stream) {
+    stream.getTracks().forEach(track => track.stop());
+    stream = null;
+  }
+}
+
+function stopTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+}
+
+function pauseAll() {
+  document.querySelectorAll('audio').forEach(player => {
+    player.pause();
+    try { player.currentTime = 0; } catch (_) {}
+  });
+}
+
+function clearUrl(url) {
+  if (url) URL.revokeObjectURL(url);
+}
+
+function setAudio(playerId, blob, oldUrl) {
+  clearUrl(oldUrl);
+  const url = URL.createObjectURL(blob);
+  $(playerId).src = url;
+  return url;
+}
+
+function showStep(number) {
+  ['step1','step2','step3'].forEach((id,index) => {
+    $(id).classList.toggle('hidden', index + 1 !== number);
+  });
+
+  for (let i = 1; i <= 3; i++) {
+    const item = $('progress' + i);
+    item.classList.toggle('active', i === number);
+    item.classList.toggle('done', i < number);
+  }
+
+  pauseAll();
+
+  if (number === 1) status('Record your phrase');
+  if (number === 2) status('Listen to the reversed audio','good');
+  if (number === 3) status('Your turn to imitate it');
+}
+
+function chooseMimeType() {
+  if (!window.MediaRecorder) return '';
+  const types = [
+    'audio/webm;codecs=opus',
+    'audio/mp4',
+    'audio/webm',
+    'audio/ogg;codecs=opus'
+  ];
+  return types.find(t => MediaRecorder.isTypeSupported(t)) || '';
+}
+
+async function startRecording(mode) {
+  if (recording) return;
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    message('Microphone access is unavailable. Open this page directly in Safari or Chrome using HTTPS.',true);
+    return;
+  }
+
+  if (window.top !== window.self) {
+    message('Open the website directly in a new browser tab. Embedded previews may block microphone access.',true);
+    return;
+  }
+
+  if (!window.MediaRecorder) {
+    message('Your browser does not support audio recording. Try updating Safari or Chrome.',true);
+    return;
+  }
+
+  recordingMode = mode;
+  const label = mode === 'original' ? 'originalLabel' : 'attemptLabel';
+  const button = mode === 'original' ? 'recordOriginal' : 'recordAttempt';
+  const stop = mode === 'original' ? 'stopOriginal' : 'stopAttempt';
+
+  $(button).disabled = true;
+  $(label).textContent = 'Waiting for microphone…';
+  status('Requesting microphone');
+
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio:true});
+
+    const mime = chooseMimeType();
+    recorder = mime
+      ? new MediaRecorder(stream,{mimeType:mime})
+      : new MediaRecorder(stream);
+
+    chunks = [];
+
+    recorder.addEventListener('dataavailable',event => {
+      if (event.data && event.data.size) chunks.push(event.data);
+    });
+
+    recorder.addEventListener('error',event => {
+      console.error(event);
+      message('Recording failed. Please try again.',true);
+      resetRecording();
+    });
+
+    recorder.addEventListener('stop',() => {
+      const type = recorder.mimeType ||
+        (chunks[0] && chunks[0].type) || 'audio/webm';
+
+      const blob = new Blob(chunks,{type});
+      resetRecording();
+
+      if (!blob.size) {
+        message('No audio was captured. Please try again.',true);
+        return;
+      }
+
+      if (mode === 'original') {
+        originalBlob = blob;
+        originalUrl = setAudio('originalPlayer',blob,originalUrl);
+        $('originalCard').classList.remove('hidden');
+        $('toListen').disabled = false;
+        message('Your phrase is recorded! Continue to hear it backwards.');
+        status('Original recording saved','good');
+        reverseOriginal();
+      } else {
+        attemptBlob = blob;
+        attemptUrl = setAudio('attemptPlayer',blob,attemptUrl);
+        $('attemptCard').classList.remove('hidden');
+        $('reverseAttempt').classList.remove('hidden');
+        $('attemptReversedCard').classList.add('hidden');
+        message('Attempt saved! Reverse it to compare with the original.');
+        status('Attempt recorded','good');
+      }
+    });
+
+    recorder.start();
+
+    recording = true;
+    startedAt = Date.now();
+    $(mode + 'Timer').textContent = '00:00';
+    timerInterval = setInterval(updateTimer,200);
+
+    $(button).classList.add('recording');
+    $(button).disabled = true;
+    $(label).textContent = 'Recording…';
+    $(stop).disabled = false;
+
+    status('Recording in progress','live');
+    message('Recording… Press Stop when finished.');
+
+  } catch (error) {
+    console.error(error);
+    resetRecording();
+
+    let text = 'Could not start the microphone. Check your browser permissions.';
+
+    if (error.name === 'NotAllowedError') {
+      text = 'Microphone permission was denied. Allow microphone access in your browser settings and reload the page.';
+    } else if (error.name === 'NotFoundError') {
+      text = 'No microphone was detected on this device.';
+    } else if (error.name === 'NotReadableError') {
+      text = 'The microphone is busy or unavailable. Close other apps using it and try again.';
+    }
+
+    message(text,true);
+    status('Microphone unavailable');
+  }
+}
+
+function resetRecording() {
+  recording = false;
+  stopTimer();
+  stopTracks();
+
+  $('recordOriginal').disabled = false;
+  $('recordAttempt').disabled = false;
+  $('recordOriginal').classList.remove('recording');
+  $('recordAttempt').classList.remove('recording');
+  $('originalLabel').textContent = 'Tap to record';
+  $('attemptLabel').textContent = 'Record your attempt';
+  $('stopOriginal').disabled = true;
+  $('stopAttempt').disabled = true;
+
+  recorder = null;
+}
+
+function stopRecording() {
+  if (!recorder || !recording) return;
+
+  $('stopOriginal').disabled = true;
+  $('stopAttempt').disabled = true;
+  status('Finishing recording…');
+  message('Saving your recording…');
+
+  try {
+    recorder.stop();
+  } catch (error) {
+    console.error(error);
+    resetRecording();
+    message('Could not finish recording. Try again.',true);
+  }
+}
+
+function decodeAudio(blob,context) {
+  return blob.arrayBuffer().then(data => context.decodeAudioData(data));
+}
+
+function toWav(audio) {
+  const channels = audio.numberOfChannels;
+  const frames = audio.length;
+  const rate = audio.sampleRate;
+  const block = channels * 2;
+  const size = frames * block;
+
+  const buffer = new ArrayBuffer(44 + size);
+  const view = new DataView(buffer);
+
+  function write(offset,text) {
+    for (let i=0;i<text.length;i++) {
+      view.setUint8(offset+i,text.charCodeAt(i));
+    }
+  }
+
+  write(0,'RIFF');
+  view.setUint32(4,36+size,true);
+  write(8,'WAVE');
+  write(12,'fmt ');
+  view.setUint32(16,16,true);
+  view.setUint16(20,1,true);
+  view.setUint16(22,channels,true);
+  view.setUint32(24,rate,true);
+  view.setUint32(28,rate*block,true);
+  view.setUint16(32,block,true);
+  view.setUint16(34,16,true);
+  write(36,'data');
+  view.setUint32(40,size,true);
+
+  const data = Array.from(
+    {length:channels},
+    (_,i) => audio.getChannelData(i)
+  );
+
+  let offset = 44;
+
+  for (let i=0;i<frames;i++) {
+    for (let c=0;c<channels;c++) {
+      const sample = Math.max(-1,Math.min(1,data[c][i]));
+      view.setInt16(offset,sample<0?sample*32768:sample*32767,true);
+      offset += 2;
+    }
+  }
+
+  return new Blob([buffer],{type:'audio/wav'});
+}
+
+async function reverseBlob(blob) {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+
+  if (!AudioContextClass) {
+    throw new Error('Audio processing is unavailable in this browser.');
+  }
+
+  const context = new AudioContextClass();
+
+  try {
+    const decoded = await decodeAudio(blob,context);
+    const reversed = context.createBuffer(
+      decoded.numberOfChannels,
+      decoded.length,
+      decoded.sampleRate
+    );
+
+    for (let c=0;c<decoded.numberOfChannels;c++) {
+      const source = decoded.getChannelData(c);
+      const destination = reversed.getChannelData(c);
+
+      for (let i=0,j=source.length-1;i<source.length;i++,j--) {
+        destination[i] = source[j];
+      }
+    }
+
+    return toWav(reversed);
+  } finally {
+    await context.close();
+  }
+}
+
+async function reverseOriginal() {
+  if (!originalBlob) return;
+
+  try {
+    status('Reversing your phrase…');
+    message('Processing your audio locally…');
+
+    reversedBlob = await reverseBlob(originalBlob);
+    reversedUrl = setAudio('listenReversed',reversedBlob,reversedUrl);
+
+    $('listenOriginal').src = originalUrl;
+    $('attemptReference').src = reversedUrl;
+
+    status('Backwards audio ready','good');
+    message('Your phrase has been reversed. Listen carefully!');
+
+  } catch (error) {
+    console.error(error);
+    status('Could not reverse audio');
+    message(error.message || 'Could not process this audio file.',true);
+  }
+}
+
+async function reverseAttempt() {
+  if (!attemptBlob) return;
+
+  const button = $('reverseAttempt');
+  button.disabled = true;
+
+  try {
+    status('Reversing your attempt…');
+    message('Processing your recording…');
+
+    const blob = await reverseBlob(attemptBlob);
+
+    attemptReversedUrl = setAudio(
+      'attemptReversedPlayer',
+      blob,
+      attemptReversedUrl
+    );
+
+    $('attemptReversedCard').classList.remove('hidden');
+
+    status('Comparison ready','good');
+    message('Now play your reversed attempt and compare it with your original phrase!');
+
+  } catch (error) {
+    console.error(error);
+    message(error.message || 'Could not reverse your attempt.',true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function newChallenge() {
+  pauseAll();
+  resetRecording();
+
+  clearUrl(originalUrl);
+  clearUrl(reversedUrl);
+  clearUrl(attemptUrl);
+  clearUrl(attemptReversedUrl);
+
+  originalUrl = null;
+  reversedUrl = null;
+  attemptUrl = null;
+  attemptReversedUrl = null;
+
+  originalBlob = null;
+  reversedBlob = null;
+  attemptBlob = null;
+
+  $('originalPlayer').removeAttribute('src');
+  $('listenOriginal').removeAttribute('src');
+  $('listenReversed').removeAttribute('src');
+  $('attemptReference').removeAttribute('src');
+  $('attemptPlayer').removeAttribute('src');
+  $('attemptReversedPlayer').removeAttribute('src');
+
+  document.querySelectorAll('audio').forEach(a => a.load());
+
+  $('originalCard').classList.add('hidden');
+  $('attemptCard').classList.add('hidden');
+  $('attemptReversedCard').classList.add('hidden');
+  $('reverseAttempt').classList.add('hidden');
+
+  $('toListen').disabled = true;
+  $('originalTimer').textContent = '00:00';
+  $('attemptTimer').textContent = '00:00';
+
+  message('Ready for another backwards-speaking challenge!');
+  showStep(1);
+}
+
+$('recordOriginal').addEventListener('click',() => startRecording('original'));
+$('recordAttempt').addEventListener('click',() => startRecording('attempt'));
+$('stopOriginal').addEventListener('click',stopRecording);
+$('stopAttempt').addEventListener('click',stopRecording);
+
+$('toListen').addEventListener('click',() => {
+  if (!reversedBlob) {
+    message('Wait for your backwards audio to finish processing.',true);
+    return;
+  }
+  showStep(2);
+});
+
+$('backToRecord').addEventListener('click',() => showStep(1));
+$('toAttempt').addEventListener('click',() => showStep(3));
+$('backToListen').addEventListener('click',() => showStep(2));
+$('reverseAttempt').addEventListener('click',reverseAttempt);
+$('newChallenge').addEventListener('click',newChallenge);
+
+$('importBtn').addEventListener('click',() => $('fileInput').click());
+
+$('fileInput').addEventListener('change',async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  if (recording) {
+    message('Stop recording before importing a file.',true);
+    event.target.value = '';
+    return;
+  }
+
+  if (!file.type.startsWith('audio/') &&
+      !/\.(wav|mp3|m4a|aac|ogg|opus|webm|aiff?)$/i.test(file.name)) {
+    message('Please choose a valid audio file.',true);
+    event.target.value = '';
+    return;
+  }
+
+  try {
+    pauseAll();
+    clearUrl(originalUrl);
+    clearUrl(reversedUrl);
+    clearUrl(attemptUrl);
+    clearUrl(attemptReversedUrl);
+
+    originalBlob = file;
+    originalUrl = URL.createObjectURL(file);
+    reversedUrl = null;
+    attemptUrl = null;
+    attemptReversedUrl = null;
+    reversedBlob = null;
+    attemptBlob = null;
+
+    $('originalPlayer').src = originalUrl;
+    $('originalCard').classList.remove('hidden');
+    $('toListen').disabled = true;
+    $('attemptCard').classList.add('hidden');
+    $('attemptReversedCard').classList.add('hidden');
+    $('reverseAttempt').classList.add('hidden');
+
+    message('Audio imported. Reversing it now…');
+    await reverseOriginal();
+
+  } catch (error) {
+    console.error(error);
+    message('Could not import that audio file.',true);
+  }
+
+  event.target.value = '';
+});
+
+window.addEventListener('pagehide',() => {
+  stopTimer();
+  stopTracks();
+  clearUrl(originalUrl);
+  clearUrl(reversedUrl);
+  clearUrl(attemptUrl);
+  clearUrl(attemptReversedUrl);
+});
+
+showStep(1);
+
+})();
+</script>
+</body>
+</html>
