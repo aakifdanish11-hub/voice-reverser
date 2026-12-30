@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#11111b">
+<title>FlipTalk</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: 24px;
+  background: #11111b;
+  color: #f5f2ff;
+  font-family: system-ui, sans-serif;
+  display: grid;
+  place-items: center;
+}
+
+main {
+  width: min(100%, 420px);
+  text-align: center;
+}
+
+h1 { font-size: 2.2rem; margin: 0 0 8px; }
+p { color: #aaa8bd; margin: 0 0 28px; }
+
+.buttons {
+  display: grid;
+  gap: 14px;
+}
+
+button {
+  width: 100%;
+  min-height: 64px;
+  border: 0;
+  border-radius: 16px;
+  padding: 16px;
+  font: 700 1.05rem system-ui;
+  cursor: pointer;
+  background: #28283d;
+  color: #f5f2ff;
+}
+
+button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+#record {
+  background: #a78bfa;
+  color: #171321;
+}
+
+#record.recording {
+  background: #ff8295;
+  color: #241018;
+}
+
+#volume-control {
+  margin-top: 24px;
+  padding: 16px;
+  border-radius: 16px;
+  background: #1b1b2b;
+  text-align: left;
+}
+
+#volume-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  color: #f5f2ff;
+  font-weight: 600;
+}
+
+#volume {
+  width: 100%;
+  accent-color: #a78bfa;
+  cursor: pointer;
+}
+
+#status {
+  min-height: 24px;
+  margin-top: 22px;
+  color: #aaa8bd;
+  font-size: .92rem;
+}
+</style>
+</head>
+
+<body>
+<main>
+  <h1>FlipTalk</h1>
+  <p>Record something, then listen to it forwards or backwards.</p>
+
+  <div class="buttons">
+    <button id="record">🎙️ Record</button>
+    <button id="reversed" disabled>↩️ Hear Reversed</button>
+    <button id="original" disabled>▶️ Hear Original</button>
+  </div>
+
+  <div id="volume-control">
+    <div id="volume-heading">
+      <label for="volume">Playback volume</label>
+      <span id="volume-value">100%</span>
+    </div>
+    <input id="volume" type="range" min="0" max="100" value="100">
+  </div>
+
+  <div id="status">Tap Record to begin.</div>
+</main>
+
+<script>
+const recordButton = document.getElementById("record");
+const reversedButton = document.getElementById("reversed");
+const originalButton = document.getElementById("original");
+const statusText = document.getElementById("status");
+const volumeSlider = document.getElementById("volume");
+const volumeValue = document.getElementById("volume-value");
+
+let stream = null;
+let recorder = null;
+let chunks = [];
+let originalBuffer = null;
+let audioContext = null;
+let activeSource = null;
+let activeGain = null;
+let isRecording = false;
+
+// VOLUME CONTROL
+function updateVolume() {
+  const volume = Number(volumeSlider.value) / 100;
+
+  volumeValue.textContent = volumeSlider.value + "%";
+
+  if (activeGain && audioContext) {
+    activeGain.gain.setTargetAtTime(
+      volume,
+      audioContext.currentTime,
+      0.015
+    );
+  }
+}
+
+volumeSlider.addEventListener("input", updateVolume);
+
+// AUDIO CONTEXT
+async function getAudioContext() {
+  if (!audioContext) {
+    const AudioContextClass =
+      window.AudioContext || window.webkitAudioContext;
+
+    if (!AudioContextClass) {
+      throw new Error("Audio playback is not supported.");
+    }
+
+    audioContext = new AudioContextClass();
+  }
+
+  if (audioContext.state === "suspended") {
+    await audioContext.resume();
+  }
+
+  return audioContext;
+}
+
+// STOP CURRENT PLAYBACK
+function stopPlayback() {
+  if (activeSource) {
+    const oldSource = activeSource;
+    activeSource = null;
+    activeGain = null;
+
+    try {
+      oldSource.stop();
+    } catch (error) {
+      // Source may already have stopped.
+    }
+  }
+}
+
+// PLAY AUDIO
+async function playAudio(buffer, message) {
+  stopPlayback();
+
+  const context = await getAudioContext();
+
+  stopPlayback();
+
+  const source = context.createBufferSource();
+  const gainNode = context.createGain();
+
+  source.buffer = buffer;
+
+  gainNode.gain.value =
+    Number(volumeSlider.value) / 100;
+
+  source.connect(gainNode);
+  gainNode.connect(context.destination);
+
+  activeSource = source;
+  activeGain = gainNode;
+
+  source.onended = () => {
+    if (activeSource === source) {
+      activeSource = null;
+      activeGain = null;
+      statusText.textContent = "Playback finished.";
+    }
+  };
+
+  source.start();
+
+  statusText.textContent = message;
+}
+
+// NORMALISE RECORDING
+function normalizeAudio(buffer) {
+  let peak = 0;
+
+  for (
+    let channel = 0;
+    channel < buffer.numberOfChannels;
+    channel++
+  ) {
+    const samples = buffer.getChannelData(channel);
+
+    for (let i = 0; i < samples.length; i++) {
+      peak = Math.max(peak, Math.abs(samples[i]));
+    }
+  }
+
+  if (peak > 0) {
+    const gain = 0.9 / peak;
+
+    for (
+      let channel = 0;
+      channel < buffer.numberOfChannels;
+      channel++
+    ) {
+      const samples = buffer.getChannelData(channel);
+
+      for (let i = 0; i < samples.length; i++) {
+        samples[i] *= gain;
+      }
+    }
+  }
+
+  return buffer;
+}
+
+// RECORD
+recordButton.addEventListener("click", async () => {
+  if (isRecording) {
+    recorder.stop();
+    recordButton.disabled = true;
+    statusText.textContent = "Saving your recording...";
+    return;
+  }
+
+  try {
+    stopPlayback();
+
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        autoGainControl: true,
+        noiseSuppression: true,
+        echoCancellation: false
+      }
+    });
+
+    chunks = [];
+    recorder = new MediaRecorder(stream);
+
+    recorder.addEventListener("dataavailable", event => {
+      if (event.data.size > 0) {
+        chunks.push(event.data);
+      }
+    });
+
+    recorder.addEventListener("stop", async () => {
+      try {
+        const blob = new Blob(chunks, {
+          type: recorder.mimeType || "audio/webm"
+        });
+
+        const bytes = await blob.arrayBuffer();
+        const context = await getAudioContext();
+
+        originalBuffer = normalizeAudio(
+          await context.decodeAudioData(bytes)
+        );
+
+        reversedButton.disabled = false;
+        originalButton.disabled = false;
+
+        statusText.textContent =
+          "Recording ready. Choose how you want to hear it.";
+
+      } catch (error) {
+        statusText.textContent =
+          "Couldn't process recording. Please try again.";
+
+        console.error(error);
+
+      } finally {
+        stream?.getTracks().forEach(track => track.stop());
+        stream = null;
+
+        isRecording = false;
+        recordButton.disabled = false;
+        recordButton.classList.remove("recording");
+        recordButton.textContent = "🎙️ Record Again";
+      }
+    });
+
+    recorder.start();
+    isRecording = true;
+
+    recordButton.classList.add("recording");
+    recordButton.textContent = "■ Stop Recording";
+
+    reversedButton.disabled = true;
+    originalButton.disabled = true;
+
+    statusText.textContent =
+      "Recording... tap Stop Recording when finished.";
+
+  } catch (error) {
+    statusText.textContent =
+      error.name === "NotAllowedError"
+        ? "Microphone access was blocked. Allow microphone access and try again."
+        : "Couldn't start recording. Please try again.";
+  }
+});
+
+// PLAY ORIGINAL
+originalButton.addEventListener("click", async () => {
+  if (!originalBuffer) return;
+
+  await playAudio(
+    originalBuffer,
+    "Playing original recording..."
+  );
+});
+
+// PLAY REVERSED
+reversedButton.addEventListener("click", async () => {
+  if (!originalBuffer) return;
+
+  const context = await getAudioContext();
+
+  const reversedBuffer = context.createBuffer(
+    originalBuffer.numberOfChannels,
+    originalBuffer.length,
+    originalBuffer.sampleRate
+  );
+
+  for (
+    let channel = 0;
+    channel < originalBuffer.numberOfChannels;
+    channel++
+  ) {
+    const input = originalBuffer.getChannelData(channel);
+    const output = reversedBuffer.getChannelData(channel);
+
+    for (
+      let i = 0, j = input.length - 1;
+      i < input.length;
+      i++, j--
+    ) {
+      output[i] = input[j];
+    }
+  }
+
+  await playAudio(
+    reversedBuffer,
+    "Playing reversed recording..."
+  );
+});
+</script>
+</body>
+</html>
